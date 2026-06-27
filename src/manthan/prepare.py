@@ -16,6 +16,7 @@ from manthan.sidecar import (
     DomainPrimer,
     Question,
     QuestionOption,
+    load_sidecar,
     validate_sidecar_compatibility,
 )
 from manthan.ollama_client import OllamaClient, OllamaError
@@ -275,9 +276,52 @@ def _generate_questions(
 
 def _save_sidecar(sidecar: CapabilityModelSidecar, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     data = sidecar.model_dump(mode="json")
-    with path.open("w", encoding="utf-8") as f:
+    with tmp.open("w", encoding="utf-8") as f:
         yaml.dump(data, f, allow_unicode=True, sort_keys=False, default_flow_style=False)
+    tmp.rename(path)
+
+
+def _load_checkpoint(
+    path: Path,
+    model_id: str,
+    version: str,
+) -> tuple[dict[str, DomainPrimer], dict[str, CapabilityHelper], dict[str, list[Question]]]:
+    """Load an existing partial sidecar if it matches model_id and version."""
+    if not path.exists():
+        return {}, {}, {}
+    try:
+        existing = load_sidecar(path)
+        if existing.model_id != model_id or existing.model_version != version:
+            print(f"  [checkpoint] Existing sidecar is for a different model/version — ignoring")
+            return {}, {}, {}
+        return (
+            dict(existing.domain_primers),
+            dict(existing.capability_helpers),
+            dict(existing.questions),
+        )
+    except Exception as e:
+        print(f"  [checkpoint] Could not load existing sidecar ({e}) — starting fresh")
+        return {}, {}, {}
+
+
+def _build_sidecar(
+    config: Config,
+    model: CapabilityModel,
+    domain_primers: dict[str, DomainPrimer],
+    capability_helpers: dict[str, CapabilityHelper],
+    questions: dict[str, list[Question]],
+) -> CapabilityModelSidecar:
+    return CapabilityModelSidecar(
+        model_id=model.model_id,
+        model_version=model.version,
+        generated_at=datetime.now(timezone.utc),
+        generator_model=config.ollama_model,
+        domain_primers=domain_primers,
+        capability_helpers=capability_helpers,
+        questions=questions,
+    )
 
 
 def _check_ollama(config: Config) -> OllamaClient:
@@ -307,7 +351,7 @@ def _init_research(config: Config) -> ResearchClient | None:
         sys.exit(1)
 
 
-def run_prepare() -> None:
+def run_prepare(force: bool = False) -> None:
     config = Config()
 
     print("Manthan — Prepare Phase")
@@ -323,6 +367,24 @@ def run_prepare() -> None:
     print(f"  Model: {model.name} v{model.version}")
     print(f"  Domains: {len(model.domains)}, Capabilities: {len(model.capabilities)}")
 
+    # Resume from checkpoint unless --force
+    sidecar_path = config.model_sidecar_path
+    if force:
+        domain_primers: dict[str, DomainPrimer] = {}
+        capability_helpers: dict[str, CapabilityHelper] = {}
+        questions: dict[str, list[Question]] = {}
+        print("\nForce mode — ignoring existing checkpoint")
+    else:
+        domain_primers, capability_helpers, questions = _load_checkpoint(
+            sidecar_path, model.model_id, model.version
+        )
+        already_done = len(capability_helpers)
+        total_caps = len(model.capabilities)
+        if already_done:
+            print(f"\nResuming from checkpoint: {already_done}/{total_caps} capabilities already done")
+        else:
+            print(f"\nStarting fresh: {total_caps} capabilities to generate")
+
     # Check Ollama
     print(f"\nChecking Ollama at {config.ollama_base_url}...")
     client = _check_ollama(config)
@@ -336,10 +398,6 @@ def run_prepare() -> None:
         print("\nResearch disabled — set MANTHAN_RESEARCH_ENABLED=true and MANTHAN_RESEARCH_API_KEY to enable")
 
     # Generate sidecar content
-    domain_primers: dict[str, DomainPrimer] = {}
-    capability_helpers: dict[str, CapabilityHelper] = {}
-    questions: dict[str, list[Question]] = {}
-
     with client:
         research_ctx = researcher.__enter__() if researcher else None
         try:
@@ -358,12 +416,19 @@ def run_prepare() -> None:
                         print(f"  [warn] Domain research failed: {e}")
 
                 print("  Generating domain primer...")
-                domain_primers[domain.id] = _generate_domain_primer(
-                    client, model, domain, domain_caps,
-                    research_results=domain_results or None,
-                )
+                if domain.id in domain_primers:
+                    print("    [skip] Already in checkpoint")
+                else:
+                    domain_primers[domain.id] = _generate_domain_primer(
+                        client, model, domain, domain_caps,
+                        research_results=domain_results or None,
+                    )
+                    _save_sidecar(_build_sidecar(config, model, domain_primers, capability_helpers, questions), sidecar_path)
 
                 for cap in domain_caps:
+                    if cap.id in capability_helpers:
+                        print(f"  [Capability] {cap.name} — [skip] Already in checkpoint")
+                        continue
                     print(f"  [Capability] {cap.name}")
 
                     # Capability-level research
@@ -386,20 +451,13 @@ def run_prepare() -> None:
                         client, model, domain, cap,
                         research_results=cap_results or None,
                     )
+                    _save_sidecar(_build_sidecar(config, model, domain_primers, capability_helpers, questions), sidecar_path)
         finally:
             if researcher:
                 researcher.__exit__(None, None, None)
 
-    # Assemble sidecar
-    sidecar = CapabilityModelSidecar(
-        model_id=model.model_id,
-        model_version=model.version,
-        generated_at=datetime.now(timezone.utc),
-        generator_model=config.ollama_model,
-        domain_primers=domain_primers,
-        capability_helpers=capability_helpers,
-        questions=questions,
-    )
+    # Assemble final sidecar
+    sidecar = _build_sidecar(config, model, domain_primers, capability_helpers, questions)
 
     # Validate coverage
     all_cap_ids = model.all_capability_ids()
@@ -411,7 +469,6 @@ def run_prepare() -> None:
         sys.exit(1)
 
     # Save
-    sidecar_path = config.model_sidecar_path
     print(f"\nSaving sidecar to: {sidecar_path}")
     _save_sidecar(sidecar, sidecar_path)
 
