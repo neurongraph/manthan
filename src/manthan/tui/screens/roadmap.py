@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, ScrollableContainer, Vertical
+from textual.containers import Horizontal, ScrollableContainer, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Markdown
 
@@ -9,11 +9,11 @@ from manthan.storage import AssessmentSession
 
 class RoadmapScreen(Screen):
     CSS = """
-    RoadmapScreen { align: center middle; }
-    #roadmap-box { width: 85; max-height: 92%; padding: 2 4; border: round $primary; }
-    #roadmap-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    #roadmap-level { color: $text-muted; margin-bottom: 2; }
-    #roadmap-content { max-height: 40; margin-bottom: 2; }
+    RoadmapScreen { padding: 0; }
+    #roadmap-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #roadmap-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    #roadmap-level { color: $text-muted; margin-bottom: 2; width: 100%; }
+    #roadmap-content { height: 1fr; margin-bottom: 2; }
     #export-btn { width: 100%; }
     """
 
@@ -24,14 +24,15 @@ class RoadmapScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="roadmap-box"):
-                yield Label("Your Learning Roadmap", id="roadmap-title")
-                level_desc = self._session.level_description or self._session.overall_level or "Unknown"
-                yield Label(f"Current level: {level_desc}", id="roadmap-level")
-                with ScrollableContainer(id="roadmap-content"):
-                    yield Markdown(self._build_roadmap_markdown())
+        with Vertical(id="roadmap-box"):
+            yield Label("Your Learning Roadmap", id="roadmap-title")
+            level_desc = self._session.level_description or self._session.overall_level or "Unknown"
+            yield Label(f"Current level: {level_desc}", id="roadmap-level")
+            with ScrollableContainer(id="roadmap-content"):
+                yield Markdown(self._build_roadmap_markdown())
+            with Horizontal():
                 yield Button("Export Results", id="export-btn", variant="primary")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def _build_roadmap_markdown(self) -> str:

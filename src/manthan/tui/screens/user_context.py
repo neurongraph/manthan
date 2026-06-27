@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, Vertical, Horizontal
+from textual.containers import Vertical, Horizontal
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Input, Label, Select
 
@@ -24,33 +24,33 @@ CONTEXT_OPTIONS = [
 
 class UserContextScreen(Screen):
     CSS = """
-    UserContextScreen { align: center middle; }
-    #context-box { width: 70; padding: 2 4; border: round $primary; }
-    #ctx-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    .field-label { color: $text-muted; margin-top: 1; }
+    UserContextScreen { padding: 0; }
+    #context-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #ctx-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    .field-label { color: $text-muted; margin-top: 1; width: 100%; }
     Input { width: 100%; margin-bottom: 1; }
     Select { width: 100%; margin-bottom: 1; }
-    #btn-row { margin-top: 2; }
+    #btn-row { margin-top: 2; height: auto; }
     #proceed-btn { width: 100%; }
     """
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="context-box"):
-                yield Label("About You", id="ctx-title")
-                yield Label("Name or alias (used in reports):", classes="field-label")
-                yield Input(placeholder="e.g. surjit or anonymous", id="alias")
-                yield Label("Current role:", classes="field-label")
-                yield Input(placeholder="e.g. Senior Engineer, Tech Lead", id="role")
-                yield Label("Years of software engineering experience:", classes="field-label")
-                yield Input(placeholder="e.g. 8", id="years", type="integer")
-                yield Label("How often do you use AI in your engineering work?", classes="field-label")
-                yield Select(FREQUENCY_OPTIONS, id="frequency", prompt="Select frequency...")
-                yield Label("Primary engineering context:", classes="field-label")
-                yield Select(CONTEXT_OPTIONS, id="eng-context", prompt="Select context...")
-                with Horizontal(id="btn-row"):
-                    yield Button("Continue →", id="proceed-btn", variant="primary")
+        with Vertical(id="context-box"):
+            yield Label("About You", id="ctx-title")
+            yield Label("Name or alias (used in reports):", classes="field-label")
+            yield Input(placeholder="e.g. surjit or anonymous", id="alias")
+            yield Label("Current role:", classes="field-label")
+            yield Input(placeholder="e.g. Senior Engineer, Tech Lead", id="role")
+            yield Label("Years of software engineering experience:", classes="field-label")
+            yield Input(placeholder="e.g. 8", id="years", type="integer")
+            yield Label("How often do you use AI in your engineering work?", classes="field-label")
+            yield Select(FREQUENCY_OPTIONS, id="frequency", prompt="Select frequency...")
+            yield Label("Primary engineering context:", classes="field-label")
+            yield Select(CONTEXT_OPTIONS, id="eng-context", prompt="Select context...")
+            with Horizontal(id="btn-row"):
+                yield Button("Continue →", id="proceed-btn", variant="primary")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:

@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, ScrollableContainer, Vertical
+from textual.containers import Horizontal, ScrollableContainer, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label
 
@@ -8,21 +8,22 @@ from manthan.storage import SessionStore, AssessmentSession
 
 class PreviousScreen(Screen):
     CSS = """
-    PreviousScreen { align: center middle; }
-    #prev-box { width: 85; max-height: 90%; padding: 2 4; border: round $primary; }
-    #prev-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    #sessions-scroll { max-height: 35; margin-bottom: 2; }
+    PreviousScreen { padding: 0; }
+    #prev-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #prev-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    #sessions-scroll { height: 1fr; margin-bottom: 2; }
     #back-btn { width: 100%; }
     """
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="prev-box"):
-                yield Label("Previous Assessments", id="prev-title")
-                with ScrollableContainer(id="sessions-scroll"):
-                    yield self._build_table()
+        with Vertical(id="prev-box"):
+            yield Label("Previous Assessments", id="prev-title")
+            with ScrollableContainer(id="sessions-scroll"):
+                yield self._build_table()
+            with Horizontal():
                 yield Button("← Back", id="back-btn")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def _build_table(self) -> DataTable:

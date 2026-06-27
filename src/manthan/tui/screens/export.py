@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, Vertical
+from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label
 
@@ -9,12 +9,12 @@ from manthan.storage import AssessmentSession
 
 class ExportScreen(Screen):
     CSS = """
-    ExportScreen { align: center middle; }
-    #export-box { width: 70; padding: 2 4; border: round $primary; }
-    #export-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    #export-desc { color: $text-muted; margin-bottom: 2; }
-    .export-result { color: $success; margin-bottom: 1; }
-    .export-error { color: $error; margin-bottom: 1; }
+    ExportScreen { padding: 0; }
+    #export-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #export-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    #export-desc { color: $text-muted; margin-bottom: 2; width: 100%; }
+    .export-result { color: $success; margin-bottom: 1; width: 100%; }
+    .export-error { color: $error; margin-bottom: 1; width: 100%; }
     Button { width: 100%; margin-bottom: 1; }
     """
 
@@ -25,14 +25,15 @@ class ExportScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="export-box"):
-                yield Label("Export Results", id="export-title")
-                yield Label("Choose which outputs to generate:", id="export-desc")
-                yield Button("Export All (JSON + CSV + Excel + Report + Chart)", id="all-btn", variant="primary")
-                yield Button("Export CSV only", id="csv-btn")
-                yield Button("Export Report + Chart", id="report-btn")
+        with Vertical(id="export-box"):
+            yield Label("Export Results", id="export-title")
+            yield Label("Choose which outputs to generate:", id="export-desc")
+            yield Button("Export All (JSON + CSV + Excel + Report + Chart)", id="all-btn", variant="primary")
+            yield Button("Export CSV only", id="csv-btn")
+            yield Button("Export Report + Chart", id="report-btn")
+            with Horizontal():
                 yield Button("← Back", id="back-btn")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:

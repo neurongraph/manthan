@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, ScrollableContainer, Vertical
+from textual.containers import Horizontal, ScrollableContainer, Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Markdown
 
@@ -11,11 +11,11 @@ from manthan.scoring import compute_capability_score
 
 class DomainReflectionScreen(Screen):
     CSS = """
-    DomainReflectionScreen { align: center middle; }
-    #reflect-box { width: 80; max-height: 90%; padding: 2 4; border: round $primary; }
-    #reflect-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    #reflect-subtitle { color: $text-muted; margin-bottom: 2; }
-    #reflect-content { max-height: 30; margin-bottom: 2; }
+    DomainReflectionScreen { padding: 0; }
+    #reflect-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #reflect-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    #reflect-subtitle { color: $text-muted; margin-bottom: 2; width: 100%; }
+    #reflect-content { height: 1fr; margin-bottom: 2; }
     #continue-btn { width: 100%; }
     """
 
@@ -34,13 +34,14 @@ class DomainReflectionScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="reflect-box"):
-                yield Label(f"Domain Complete: {self._domain.name}", id="reflect-title")
-                yield Label("Here is a qualitative reflection on this domain.", id="reflect-subtitle")
-                with ScrollableContainer(id="reflect-content"):
-                    yield Markdown(self._build_reflection())
+        with Vertical(id="reflect-box"):
+            yield Label(f"Domain Complete: {self._domain.name}", id="reflect-title")
+            yield Label("Here is a qualitative reflection on this domain.", id="reflect-subtitle")
+            with ScrollableContainer(id="reflect-content"):
+                yield Markdown(self._build_reflection())
+            with Horizontal():
                 yield Button("Continue to Next Domain →", id="continue-btn", variant="primary")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def _build_reflection(self) -> str:

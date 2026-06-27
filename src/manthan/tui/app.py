@@ -82,6 +82,7 @@ class ManthanApp(App):
     TITLE = "Manthan"
     CSS_PATH = None
     SCREENS = {}
+    BINDINGS = [("ctrl+q", "quit", "Quit")]
 
     capability_model: CapabilityModel | None = None
     sidecar: CapabilityModelSidecar | None = None
@@ -94,7 +95,18 @@ class ManthanApp(App):
         config = Config()
         self.store = SessionStore(config.output_dir_path)
         self._register_screens()
+        self.run_worker(self._load_model_and_sidecar(), exclusive=False)
         self.push_screen("welcome")
+
+    async def _load_model_and_sidecar(self) -> None:
+        from manthan.model import load_capability_model
+        from manthan.sidecar import load_sidecar
+        config = Config()
+        try:
+            self.capability_model = load_capability_model(config.capability_model_path)
+            self.sidecar = load_sidecar(config.model_sidecar_path)
+        except Exception:
+            pass
 
     def _register_screens(self) -> None:
         from manthan.tui.screens.welcome import WelcomeScreen
@@ -115,16 +127,28 @@ class ManthanApp(App):
         self.install_screen(PreviousScreen, name="previous")
         self.install_screen(SettingsScreen, name="settings")
 
+    def on_button_pressed(self, event) -> None:
+        if getattr(event.button, "id", None) == "_quit":
+            self.exit()
+
     def action_start_new(self) -> None:
         self.push_screen("setup_check")
 
     def action_resume(self) -> None:
-        if self.store:
-            incomplete = self.store.find_incomplete()
-            if incomplete:
-                self.push_screen("previous")
-            else:
-                self.notify("No incomplete assessments found.", severity="warning")
+        if not self.store:
+            return
+        incomplete = self.store.find_incomplete()
+        if not incomplete:
+            self.notify("No incomplete assessments found.", severity="warning")
+            return
+        if self.capability_model is None or self.sidecar is None:
+            self.notify("Still loading model — try again in a moment.", severity="warning")
+            return
+        try:
+            session = self.store.load(incomplete[0])
+            self.action_resume_from_session(session)
+        except Exception as e:
+            self.notify(f"Could not resume session: {e}", severity="error")
 
     def action_resume_from_session(self, session: AssessmentSession) -> None:
         if self.capability_model is None or self.sidecar is None:

@@ -1,5 +1,5 @@
 from textual.app import ComposeResult
-from textual.containers import Center, ScrollableContainer, Vertical, Horizontal
+from textual.containers import ScrollableContainer, Vertical, Horizontal
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label
 
@@ -9,14 +9,14 @@ from manthan.storage import AssessmentSession
 
 class ResultsScreen(Screen):
     CSS = """
-    ResultsScreen { align: center middle; }
-    #results-box { width: 90; max-height: 92%; padding: 2 4; border: round $primary; }
-    #results-title { text-style: bold; color: $primary; margin-bottom: 0; }
-    #level-label { text-style: bold; margin-bottom: 1; }
-    #confidence-label { color: $text-muted; margin-bottom: 2; }
-    #scores-scroll { max-height: 35; margin-bottom: 2; }
+    ResultsScreen { padding: 0; }
+    #results-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #results-title { text-style: bold; color: $primary; margin-bottom: 0; width: 100%; }
+    #level-label { text-style: bold; margin-bottom: 1; width: 100%; }
+    #confidence-label { color: $text-muted; margin-bottom: 2; width: 100%; }
+    #scores-scroll { height: 1fr; margin-bottom: 2; }
     DataTable { margin-bottom: 1; }
-    #btn-row { margin-top: 1; }
+    #btn-row { height: auto; margin-top: 1; }
     #roadmap-btn { margin-right: 2; }
     """
 
@@ -27,19 +27,19 @@ class ResultsScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="results-box"):
-                yield Label("Assessment Complete", id="results-title")
-                level_desc = self._session.level_description or self._session.overall_level or "Unknown"
-                yield Label(f"Overall Maturity: {level_desc}", id="level-label")
-                yield Label(f"Confidence: {self._session.confidence or 'unknown'}", id="confidence-label")
-                with ScrollableContainer(id="scores-scroll"):
-                    yield self._build_domain_table()
-                    yield Label("")
-                    yield self._build_capability_table()
-                with Horizontal(id="btn-row"):
-                    yield Button("View Roadmap →", id="roadmap-btn", variant="primary")
-                    yield Button("Export Results", id="export-btn")
+        with Vertical(id="results-box"):
+            yield Label("Assessment Complete", id="results-title")
+            level_desc = self._session.level_description or self._session.overall_level or "Unknown"
+            yield Label(f"Overall Maturity: {level_desc}", id="level-label")
+            yield Label(f"Confidence: {self._session.confidence or 'unknown'}", id="confidence-label")
+            with ScrollableContainer(id="scores-scroll"):
+                yield self._build_domain_table()
+                yield Label("")
+                yield self._build_capability_table()
+            with Horizontal(id="btn-row"):
+                yield Button("View Roadmap →", id="roadmap-btn", variant="primary")
+                yield Button("Export Results", id="export-btn")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def _build_domain_table(self) -> DataTable:

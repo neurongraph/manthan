@@ -1,22 +1,78 @@
 from __future__ import annotations
 from textual.app import ComposeResult
-from textual.containers import Center, Horizontal, ScrollableContainer, Vertical
+from textual.containers import Horizontal, ScrollableContainer, Vertical
+from textual.events import Key
 from textual.message import Message
 from textual.screen import Screen
-from textual.widgets import (
-    Button,
-    Checkbox,
-    Footer,
-    Header,
-    Label,
-    Markdown,
-    ProgressBar,
-    RadioButton,
-    RadioSet,
-)
+from textual.widget import Widget
+from textual.widgets import Button, Footer, Header, Label, ProgressBar, Static
 
 from manthan.sidecar import Question
 from manthan.storage import Answer
+
+
+class OptionItem(Widget):
+    """Focusable selectable option with a wrapping label."""
+
+    DEFAULT_CSS = """
+    OptionItem {
+        width: 100%;
+        height: auto;
+        padding: 0 1;
+        margin-bottom: 1;
+        border-left: thick transparent;
+    }
+    OptionItem > Horizontal { height: auto; }
+    OptionItem:focus { border-left: thick $primary; }
+    OptionItem.active { border-left: thick $primary; }
+    OptionItem.active ._sym { color: $primary; }
+    OptionItem.active ._text { color: $primary; text-style: bold; }
+    ._sym { width: 3; height: auto; }
+    ._text { width: 1fr; height: auto; }
+    """
+
+    can_focus = True
+
+    class Selected(Message):
+        def __init__(self, item: "OptionItem") -> None:
+            super().__init__()
+            self.item = item
+
+    def __init__(self, text: str, opt_id: str, radio: bool = False) -> None:
+        super().__init__(id=f"opt_{opt_id}")
+        self._text = text
+        self._radio = radio
+        self._active = False
+
+    def compose(self) -> ComposeResult:
+        with Horizontal():
+            yield Static(self._sym(), classes="_sym")
+            yield Label(self._text, classes="_text")
+
+    def _sym(self) -> str:
+        if self._radio:
+            return "◉" if self._active else "○"
+        return "☑" if self._active else "☐"
+
+    @property
+    def value(self) -> bool:
+        return self._active
+
+    def set_active(self, active: bool) -> None:
+        self._active = active
+        try:
+            self.query_one("._sym", Static).update(self._sym())
+        except Exception:
+            pass
+        self.set_class(active, "active")
+
+    def on_click(self) -> None:
+        self.post_message(self.Selected(self))
+
+    def on_key(self, event: Key) -> None:
+        if event.key in ("space", "enter"):
+            event.prevent_default()
+            self.post_message(self.Selected(self))
 
 
 class QuestionAnswered(Message):
@@ -27,16 +83,14 @@ class QuestionAnswered(Message):
 
 class QuestionScreen(Screen):
     CSS = """
-    QuestionScreen { align: center middle; }
-    #q-box { width: 85; max-height: 92%; padding: 2 4; border: round $primary; }
-    #location { color: $text-muted; margin-bottom: 1; }
-    #q-progress { margin-bottom: 2; }
-    #q-prompt { text-style: bold; margin-bottom: 1; }
-    #q-help { color: $text-muted; margin-bottom: 2; }
-    #q-options { max-height: 25; margin-bottom: 2; }
-    Checkbox { margin-bottom: 1; }
-    RadioButton { margin-bottom: 1; }
-    #btn-row { }
+    QuestionScreen { padding: 0; }
+    #q-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #location { color: $text-muted; margin-bottom: 1; width: 100%; }
+    #q-progress { margin-bottom: 2; width: 100%; }
+    #q-prompt { text-style: bold; margin-bottom: 1; width: 100%; }
+    #q-help { color: $text-muted; margin-bottom: 2; width: 100%; }
+    #q-options { height: 1fr; margin-bottom: 2; }
+    #btn-row { height: auto; }
     #next-btn { margin-right: 2; }
     """
 
@@ -55,33 +109,38 @@ class QuestionScreen(Screen):
 
     def compose(self) -> ComposeResult:
         q = self._question
+        is_radio = q.type in ("single_choice", "scenario_choice", "frequency_scale")
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="q-box"):
-                yield Label(
-                    f"{self._domain_name}  ›  {self._capability_name}",
-                    id="location",
-                )
-                yield ProgressBar(total=self._total, id="q-progress", show_eta=False)
-                yield Label(q.prompt, id="q-prompt")
-                if q.help_text:
-                    yield Label(q.help_text, id="q-help")
-                with ScrollableContainer(id="q-options"):
-                    if q.type in ("multi_select", "evidence_checklist"):
-                        for opt in q.options:
-                            yield Checkbox(opt.text, id=f"opt_{opt.id}", value=False)
-                    elif q.type in ("single_choice", "scenario_choice", "frequency_scale"):
-                        with RadioSet(id="radio-group"):
-                            for opt in q.options:
-                                yield RadioButton(opt.text, id=f"opt_{opt.id}")
-                with Horizontal(id="btn-row"):
-                    yield Button("Next →", id="next-btn", variant="primary")
-                    yield Button("Skip", id="skip-btn")
+        with Vertical(id="q-box"):
+            yield Label(
+                f"{self._domain_name}  ›  {self._capability_name}",
+                id="location",
+            )
+            yield ProgressBar(total=self._total, id="q-progress", show_eta=False)
+            yield Label(q.prompt, id="q-prompt")
+            if q.help_text:
+                yield Label(q.help_text, id="q-help")
+            with ScrollableContainer(id="q-options"):
+                for opt in q.options:
+                    yield OptionItem(opt.text, opt.id, radio=is_radio)
+            with Horizontal(id="btn-row"):
+                yield Button("Next →", id="next-btn", variant="primary")
+                yield Button("Skip", id="skip-btn")
+                yield Button("Quit", id="_quit")
         yield Footer()
 
     def on_mount(self) -> None:
-        progress = self.query_one("#q-progress", ProgressBar)
-        progress.advance(self._completed)
+        self.query_one("#q-progress", ProgressBar).advance(self._completed)
+
+    def on_option_item_selected(self, event: OptionItem.Selected) -> None:
+        q = self._question
+        item = event.item
+        if q.type in ("single_choice", "scenario_choice", "frequency_scale"):
+            for opt in q.options:
+                w = self.query_one(f"#opt_{opt.id}", OptionItem)
+                w.set_active(w is item)
+        else:
+            item.set_active(not item.value)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "next-btn":
@@ -95,15 +154,19 @@ class QuestionScreen(Screen):
             selected = [
                 opt.id
                 for opt in q.options
-                if self.query_one(f"#opt_{opt.id}", Checkbox).value
+                if self.query_one(f"#opt_{opt.id}", OptionItem).value
             ]
             value: str | list[str] | None = selected
         elif q.type in ("single_choice", "scenario_choice", "frequency_scale"):
-            radio_set = self.query_one("#radio-group", RadioSet)
-            if radio_set.pressed_button is None:
+            active = next(
+                (opt.id for opt in q.options
+                 if self.query_one(f"#opt_{opt.id}", OptionItem).value),
+                None,
+            )
+            if active is None:
                 self.notify("Please select an option before continuing.", severity="warning")
                 return
-            value = radio_set.pressed_button.id.replace("opt_", "", 1)
+            value = active
         else:
             value = None
 

@@ -1,19 +1,19 @@
 from textual.app import ComposeResult
-from textual.containers import Center, Vertical
+from textual.containers import Vertical
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, LoadingIndicator
 
 
 class SetupCheckScreen(Screen):
     CSS = """
-    SetupCheckScreen { align: center middle; }
-    #check-box { width: 70; padding: 2 4; border: round $primary; }
-    #check-title { text-style: bold; color: $primary; margin-bottom: 1; }
-    .check-item { margin-bottom: 1; }
+    SetupCheckScreen { padding: 0; }
+    #check-box { width: 100%; height: 1fr; padding: 1 4; border: round $primary; }
+    #check-title { text-style: bold; color: $primary; margin-bottom: 1; width: 100%; }
+    .check-item { margin-bottom: 1; width: 100%; }
     .check-ok { color: $success; }
     .check-warn { color: $warning; }
     .check-fail { color: $error; }
-    #error-detail { color: $error; margin-top: 1; }
+    #error-detail { color: $error; margin-top: 1; width: 100%; }
     #proceed-btn { margin-top: 2; width: 100%; }
     """
 
@@ -23,10 +23,9 @@ class SetupCheckScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=False)
-        with Center():
-            with Vertical(id="check-box"):
-                yield Label("Setup Check", id="check-title")
-                yield LoadingIndicator(id="spinner")
+        with Vertical(id="check-box"):
+            yield Label("Setup Check", id="check-title")
+            yield LoadingIndicator(id="spinner")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -106,7 +105,9 @@ class SetupCheckScreen(Screen):
             box.mount(Label("\n".join(fatal), id="error-detail"))
         else:
             box.mount(Button("Continue →", id="proceed-btn", variant="primary"))
+        box.mount(Button("Quit", id="_quit"))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "proceed-btn":
             self.app.push_screen("user_context")
+        # _quit handled by ManthanApp.on_button_pressed
