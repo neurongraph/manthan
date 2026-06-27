@@ -1,0 +1,224 @@
+from __future__ import annotations
+import sys
+import textwrap
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+from manthan.config import Config
+from manthan.model import CapabilityModel, Domain, Capability, load_capability_model
+from manthan.sidecar import (
+    CapabilityModelSidecar,
+    CapabilityHelper,
+    CoachingNote,
+    DomainPrimer,
+    Question,
+    QuestionOption,
+    validate_sidecar_compatibility,
+)
+from manthan.ollama_client import OllamaClient, OllamaError
+
+
+def _primer_prompt(model: CapabilityModel, domain: Domain, capabilities: list[Capability]) -> str:
+    cap_lines = "\n".join(
+        f"  - {cap.name}: {cap.description}" for cap in capabilities
+    )
+    return textwrap.dedent(f"""
+        You are writing educational content for an AI engineering maturity assessment tool.
+
+        Capability Model: {model.name} v{model.version}
+        Domain: {domain.name}
+        Domain Description: {domain.description}
+        Primary Concern: {domain.primary_concern}
+        Capabilities in this domain:
+        {cap_lines}
+
+        Write a concise domain primer in valid YAML. Do NOT include markdown code fences.
+        Keep each prose section under 60 words. Respond ONLY with this YAML structure:
+
+        what_it_means: |
+          [2-3 sentences: what this domain covers in practice]
+        why_it_matters: |
+          [2-3 sentences: why this domain matters in AI maturity progression]
+        examples:
+          - "[concrete example 1]"
+          - "[concrete example 2]"
+          - "[concrete example 3]"
+        deeper_explanation: |
+          [3-4 sentences: deeper context for curious readers]
+    """).strip()
+
+
+def _helper_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> str:
+    expectations = "\n".join(
+        f"  {level}: {label}" for level, label in cap.level_expectations.items()
+    )
+    return textwrap.dedent(f"""
+        You are writing educational coaching content for an AI engineering maturity assessment tool.
+
+        Capability Model: {model.name} v{model.version}
+        Domain: {domain.name}
+        Capability: {cap.name}
+        Description: {cap.description}
+        Examples from model: {", ".join(cap.examples)}
+        Level Expectations:
+        {expectations}
+
+        Write capability coaching content in valid YAML. Do NOT include markdown code fences.
+        Keep each prose section under 50 words. Respond ONLY with this YAML structure:
+
+        helper_text: |
+          [2-3 sentences introducing this capability and why it is assessed]
+        coaching:
+          low: |
+            [1-2 sentences for score below 40: acknowledge starting point, suggest first step]
+          emerging: |
+            [1-2 sentences for score 40-69: recognize progress, identify the key gap]
+          competent: |
+            [1-2 sentences for score 70-84: affirm competence, suggest depth]
+          strong: |
+            [1-2 sentences for score 85+: affirm strength, suggest mastery extension]
+        roadmap_guidance: |
+          [3-4 sentences: specific practices, artifacts, and exercises to improve this capability]
+    """).strip()
+
+
+def _question_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> str:
+    expectations = ", ".join(
+        f"{level}={label}" for level, label in cap.level_expectations.items()
+    )
+    return textwrap.dedent(f"""
+        You are generating evidence-based assessment questions for an AI engineering maturity tool.
+
+        Capability: {cap.name}
+        Description: {cap.description}
+        Examples: {", ".join(cap.examples)}
+        Level Expectations: {expectations}
+
+        Generate exactly 2 evidence-based questions. Rules:
+        1. Do NOT ask "how good are you at X" — ask about actual practices and artifacts
+        2. Question 1 MUST be type evidence_checklist or multi_select
+        3. Question 2 MUST be type scenario_choice or frequency_scale
+        4. For evidence_checklist/multi_select: option scores must SUM TO EXACTLY 100 across all options
+        5. For scenario_choice: use exactly 4 options with scores 0, 25, 60, 90 (one each)
+        6. For frequency_scale: use exactly 5 options with scores 0, 20, 40, 70, 100 (one each)
+        7. All option IDs must be lowercase with underscores only, no spaces
+
+        Respond ONLY with valid YAML (no markdown fences):
+
+        q1:
+          id: "{cap.id}_q1"
+          capability_id: "{cap.id}"
+          type: evidence_checklist
+          prompt: "[evidence-based question text]"
+          help_text: "[context or guidance for the assessee]"
+          options:
+            - id: "[option_id]"
+              text: "[option text]"
+              score: N
+        q2:
+          id: "{cap.id}_q2"
+          capability_id: "{cap.id}"
+          type: scenario_choice
+          prompt: "[realistic engineering scenario question]"
+          help_text: "[context for the assessee]"
+          options:
+            - id: "[option_id]"
+              text: "[behavior description]"
+              score: N
+    """).strip()
+
+
+def _parse_yaml_response(response: str, context: str) -> dict:
+    """Strip any accidental markdown fences and parse YAML."""
+    cleaned = response.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        cleaned = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
+    try:
+        result = yaml.safe_load(cleaned)
+        if not isinstance(result, dict):
+            raise ValueError(f"Expected dict, got {type(result).__name__}")
+        return result
+    except Exception as e:
+        raise ValueError(f"Failed to parse YAML for {context}: {e}\n\nRaw response:\n{cleaned}") from e
+
+
+def _generate_domain_primer(
+    client: OllamaClient, model: CapabilityModel, domain: Domain, capabilities: list[Capability]
+) -> DomainPrimer:
+    prompt = _primer_prompt(model, domain, capabilities)
+    for attempt in range(2):
+        response = client.generate(prompt)
+        try:
+            data = _parse_yaml_response(response, f"primer for domain '{domain.id}'")
+            return DomainPrimer(
+                domain_id=domain.id,
+                what_it_means=data["what_it_means"],
+                why_it_matters=data["why_it_matters"],
+                examples=data["examples"],
+                deeper_explanation=data.get("deeper_explanation", ""),
+            )
+        except (ValueError, KeyError) as e:
+            if attempt == 0:
+                print(f"  [retry] Primer parse failed for {domain.id}: {e}")
+            else:
+                raise
+
+
+def _generate_capability_helper(
+    client: OllamaClient, model: CapabilityModel, domain: Domain, cap: Capability
+) -> CapabilityHelper:
+    prompt = _helper_prompt(model, domain, cap)
+    for attempt in range(2):
+        response = client.generate(prompt)
+        try:
+            data = _parse_yaml_response(response, f"helper for capability '{cap.id}'")
+            coaching_data = data["coaching"]
+            return CapabilityHelper(
+                capability_id=cap.id,
+                helper_text=data["helper_text"],
+                coaching=CoachingNote(
+                    low=coaching_data["low"],
+                    emerging=coaching_data["emerging"],
+                    competent=coaching_data["competent"],
+                    strong=coaching_data["strong"],
+                ),
+                roadmap_guidance=data["roadmap_guidance"],
+            )
+        except (ValueError, KeyError) as e:
+            if attempt == 0:
+                print(f"  [retry] Helper parse failed for {cap.id}: {e}")
+            else:
+                raise
+
+
+def _generate_questions(
+    client: OllamaClient, model: CapabilityModel, domain: Domain, cap: Capability
+) -> list[Question]:
+    prompt = _question_prompt(model, domain, cap)
+    for attempt in range(2):
+        response = client.generate(prompt)
+        try:
+            data = _parse_yaml_response(response, f"questions for capability '{cap.id}'")
+            questions = []
+            for key in ("q1", "q2"):
+                qdata = data[key]
+                questions.append(Question(
+                    id=qdata["id"],
+                    capability_id=qdata["capability_id"],
+                    type=qdata["type"],
+                    prompt=qdata["prompt"],
+                    help_text=qdata.get("help_text", ""),
+                    options=[
+                        QuestionOption(id=o["id"], text=o["text"], score=o["score"])
+                        for o in qdata.get("options", [])
+                    ],
+                ))
+            return questions
+        except (ValueError, KeyError) as e:
+            if attempt == 0:
+                print(f"  [retry] Question parse failed for {cap.id}: {e}")
+            else:
+                raise
