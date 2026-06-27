@@ -126,6 +126,19 @@ class ManthanApp(App):
             else:
                 self.notify("No incomplete assessments found.", severity="warning")
 
+    def action_resume_from_session(self, session: AssessmentSession) -> None:
+        if self.capability_model is None or self.sidecar is None:
+            self.notify("Model or sidecar not loaded. Start from Setup Check.", severity="error")
+            return
+
+        self.session = session
+        self.flow = AssessmentFlow(self.capability_model, self.sidecar)
+        self.flow.domain_idx = session.current_domain_idx
+        self.flow.cap_idx = session.current_capability_idx
+        self.flow.question_idx = session.current_question_idx
+
+        self._push_question_screen()
+
     def advance_flow(self, answer: Answer | None) -> None:
         if self.flow is None or self.session is None:
             return
@@ -182,40 +195,43 @@ class ManthanApp(App):
         self.push_screen(DomainPrimerScreen(domain=domain, primer=primer))
 
     def _finalize_assessment(self) -> None:
-        model = self.capability_model
-        sidecar = self.sidecar
-        answers = self.session.answers
+        try:
+            model = self.capability_model
+            sidecar = self.sidecar
+            answers = self.session.answers
 
-        for cap in model.capabilities:
-            cap_qs = sidecar.questions.get(cap.id, [])
-            self.session.capability_scores[cap.id] = compute_capability_score(
-                cap.id, answers, cap_qs
+            for cap in model.capabilities:
+                cap_qs = sidecar.questions.get(cap.id, [])
+                self.session.capability_scores[cap.id] = compute_capability_score(
+                    cap.id, answers, cap_qs
+                )
+
+            for domain in model.domains:
+                self.session.domain_scores[domain.id] = compute_domain_score(
+                    domain, self.session.capability_scores
+                )
+
+            all_qs = [q for qs in sidecar.questions.values() for q in qs]
+            self.session.confidence = compute_confidence(all_qs, answers)
+            level_id, description = compute_overall_level(model, self.session.capability_scores)
+            self.session.overall_level = level_id
+            self.session.level_description = description
+
+            roadmap_items = generate_roadmap(
+                model, self.session.capability_scores, level_id, sidecar.capability_helpers
             )
+            self.session.roadmap = [vars(item) for item in roadmap_items]
 
-        for domain in model.domains:
-            self.session.domain_scores[domain.id] = compute_domain_score(
-                domain, self.session.capability_scores
-            )
+            from datetime import datetime, timezone
+            self.session.completed_at = datetime.now(timezone.utc)
+            self.session.status = "completed"
+            if self.store:
+                self.store.save(self.session)
 
-        all_qs = [q for qs in sidecar.questions.values() for q in qs]
-        self.session.confidence = compute_confidence(all_qs, answers)
-        level_id, description = compute_overall_level(model, self.session.capability_scores)
-        self.session.overall_level = level_id
-        self.session.level_description = description
-
-        roadmap_items = generate_roadmap(
-            model, self.session.capability_scores, level_id, sidecar.capability_helpers
-        )
-        self.session.roadmap = [vars(item) for item in roadmap_items]
-
-        from datetime import datetime, timezone
-        self.session.completed_at = datetime.now(timezone.utc)
-        self.session.status = "completed"
-        if self.store:
-            self.store.save(self.session)
-
-        from manthan.tui.screens.results import ResultsScreen
-        self.push_screen(ResultsScreen(session=self.session, model=model))
+            from manthan.tui.screens.results import ResultsScreen
+            self.push_screen(ResultsScreen(session=self.session, model=model))
+        except Exception as e:
+            self.notify(f"Error finalizing assessment: {e}", severity="error")
 
 
 def run_app() -> None:
