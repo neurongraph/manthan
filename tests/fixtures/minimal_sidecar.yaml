@@ -1,0 +1,112 @@
+model_id: test_model
+model_version: "1.0"
+generated_at: "2026-01-01T00:00:00"
+generator_model: "test"
+
+domain_primers:
+  test_domain:
+    domain_id: test_domain
+    what_it_means: "This domain exists for testing purposes."
+    why_it_matters: "It validates that the system works correctly."
+    examples:
+      - "Running unit tests"
+      - "Writing test fixtures"
+    deeper_explanation: "Testing ensures correctness and enables safe refactoring."
+
+capability_helpers:
+  test_cap_1:
+    capability_id: test_cap_1
+    helper_text: "This capability covers basic testing fundamentals."
+    coaching:
+      low: "Start with simple unit tests for your core logic."
+      emerging: "Build on your foundation — add coverage for edge cases."
+      competent: "You have solid testing practices in place."
+      strong: "Excellent maturity — explore property-based and mutation testing."
+    roadmap_guidance: "Practice TDD on your next feature; write the test before the code."
+    research_notes: []
+    citations: []
+  test_cap_2:
+    capability_id: test_cap_2
+    helper_text: "This capability covers advanced testing patterns."
+    coaching:
+      low: "Start with the basics before tackling advanced patterns."
+      emerging: "Explore integration and contract testing."
+      competent: "Good command of testing patterns."
+      strong: "Master-level testing discipline."
+    roadmap_guidance: "Add property-based testing and mutation testing to your toolkit."
+    research_notes: []
+    citations: []
+
+questions:
+  test_cap_1:
+    - id: test_cap_1_q1
+      capability_id: test_cap_1
+      type: evidence_checklist
+      prompt: "Which testing artifacts do you regularly produce?"
+      help_text: "Select all that you consistently create in practice."
+      options:
+        - id: unit_tests
+          text: "Unit tests covering core logic"
+          score: 50
+        - id: integration_tests
+          text: "Integration tests for system boundaries"
+          score: 50
+      required: true
+    - id: test_cap_1_q2
+      capability_id: test_cap_1
+      type: scenario_choice
+      prompt: "A colleague submits a PR with no tests. What do you do?"
+      help_text: "Choose the option that best matches your typical behavior."
+      options:
+        - id: merge
+          text: "Merge it — tests aren't always needed"
+          score: 0
+        - id: comment
+          text: "Leave an optional comment suggesting tests"
+          score: 25
+        - id: pair
+          text: "Offer to pair on writing the tests together"
+          score: 60
+        - id: request_coverage
+          text: "Request tests for the core logic before merging"
+          score: 90
+      required: true
+  test_cap_2:
+    - id: test_cap_2_q1
+      capability_id: test_cap_2
+      type: frequency_scale
+      prompt: "How often do you write tests before implementing the code (TDD)?"
+      help_text: "Select the option that best describes your practice."
+      options:
+        - id: never
+          text: "Never"
+          score: 0
+        - id: rarely
+          text: "Rarely"
+          score: 20
+        - id: sometimes
+          text: "Sometimes (about half the time)"
+          score: 40
+        - id: often
+          text: "Often (most of the time)"
+          score: 70
+        - id: routinely
+          text: "Routinely (always by default)"
+          score: 100
+      required: true
+    - id: test_cap_2_q2
+      capability_id: test_cap_2
+      type: single_choice
+      prompt: "How do you validate that a refactor did not break behavior?"
+      help_text: "Select the closest answer."
+      options:
+        - id: manual
+          text: "Manual testing and visual inspection only"
+          score: 20
+        - id: run_existing
+          text: "Run the existing test suite"
+          score: 60
+        - id: tdd
+          text: "Tests were written first — they define the expected behavior"
+          score: 100
+      required: true
