@@ -1,0 +1,50 @@
+model_id: test_model
+name: "Test Capability Model"
+version: "1.0"
+
+levels:
+  L1:
+    name: "Level One"
+    description: "First level"
+    order: 1
+
+level_order:
+  - L1
+
+expectation_labels:
+  core:
+    threshold: 70
+    description: "Core competency"
+  emerging:
+    threshold: 45
+    description: "Emerging knowledge"
+
+domains:
+  - id: test_domain
+    name: "Test Domain"
+    description: "A test domain"
+    primary_concern: "How do I test?"
+    capabilities:
+      - test_cap_1
+      - test_cap_2
+
+capabilities:
+  - id: test_cap_1
+    name: "Test Capability 1"
+    domain_id: test_domain
+    description: "First test capability"
+    examples:
+      - "Example A"
+    hints:
+      - "Hint A"
+    level_expectations:
+      L1: core
+
+  - id: test_cap_2
+    name: "Test Capability 2"
+    domain_id: test_domain
+    description: "Second test capability"
+    examples:
+      - "Example B"
+    level_expectations:
+      L1: core
