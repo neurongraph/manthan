@@ -16,7 +16,8 @@ class Config(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
     research_enabled: bool = False
-    research_provider: str = "web"
+    research_api_key: str = ""
+    research_provider: str = "tavily"
     research_max_sources: int = 5
     research_require_citations: bool = True
     final_research_enabled: bool = False

@@ -81,7 +81,8 @@ class ResearchClient:
         query = f"{domain.name} AI engineering maturity {domain.primary_concern}"
         return self.search(query)
 
-    def format_snippets(self, results: list[SearchResult], require_citations: bool = True) -> str:
+    @staticmethod
+    def format_snippets(results: list[SearchResult], require_citations: bool = True) -> str:
         """Format search results as a prompt-ready research context block."""
         if not results:
             return ""

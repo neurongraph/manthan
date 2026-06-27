@@ -8,6 +8,7 @@ import yaml
 
 from manthan.config import Config
 from manthan.model import CapabilityModel, Domain, Capability, load_capability_model
+from manthan.research import ResearchClient, ResearchError, SearchResult
 from manthan.sidecar import (
     CapabilityModelSidecar,
     CapabilityHelper,
@@ -20,10 +21,16 @@ from manthan.sidecar import (
 from manthan.ollama_client import OllamaClient, OllamaError
 
 
-def _primer_prompt(model: CapabilityModel, domain: Domain, capabilities: list[Capability]) -> str:
+def _primer_prompt(
+    model: CapabilityModel,
+    domain: Domain,
+    capabilities: list[Capability],
+    research_context: str = "",
+) -> str:
     cap_lines = "\n".join(
         f"  - {cap.name}: {cap.description}" for cap in capabilities
     )
+    research_block = f"\n{research_context}\n" if research_context else ""
     return textwrap.dedent(f"""
         You are writing educational content for an AI engineering maturity assessment tool.
 
@@ -33,7 +40,7 @@ def _primer_prompt(model: CapabilityModel, domain: Domain, capabilities: list[Ca
         Primary Concern: {domain.primary_concern}
         Capabilities in this domain:
         {cap_lines}
-
+        {research_block}
         Write a concise domain primer in valid YAML. Do NOT include markdown code fences.
         Keep each prose section under 60 words. Respond ONLY with this YAML structure:
 
@@ -50,10 +57,16 @@ def _primer_prompt(model: CapabilityModel, domain: Domain, capabilities: list[Ca
     """).strip()
 
 
-def _helper_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> str:
+def _helper_prompt(
+    model: CapabilityModel,
+    domain: Domain,
+    cap: Capability,
+    research_context: str = "",
+) -> str:
     expectations = "\n".join(
         f"  {level}: {label}" for level, label in cap.level_expectations.items()
     )
+    research_block = f"\n{research_context}\n" if research_context else ""
     return textwrap.dedent(f"""
         You are writing educational coaching content for an AI engineering maturity assessment tool.
 
@@ -64,7 +77,7 @@ def _helper_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> s
         Examples from model: {", ".join(cap.examples)}
         Level Expectations:
         {expectations}
-
+        {research_block}
         Write capability coaching content in valid YAML. Do NOT include markdown code fences.
         Keep each prose section under 50 words. Respond ONLY with this YAML structure:
 
@@ -84,10 +97,16 @@ def _helper_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> s
     """).strip()
 
 
-def _question_prompt(model: CapabilityModel, domain: Domain, cap: Capability) -> str:
+def _question_prompt(
+    model: CapabilityModel,
+    domain: Domain,
+    cap: Capability,
+    research_context: str = "",
+) -> str:
     expectations = ", ".join(
         f"{level}={label}" for level, label in cap.level_expectations.items()
     )
+    research_block = f"\n{research_context}\n" if research_context else ""
     return textwrap.dedent(f"""
         You are generating evidence-based assessment questions for an AI engineering maturity tool.
 
@@ -95,7 +114,7 @@ def _question_prompt(model: CapabilityModel, domain: Domain, cap: Capability) ->
         Description: {cap.description}
         Examples: {", ".join(cap.examples)}
         Level Expectations: {expectations}
-
+        {research_block}
         Generate exactly 2 evidence-based questions. Rules:
         1. Do NOT ask "how good are you at X" — ask about actual practices and artifacts
         2. Question 1 MUST be type evidence_checklist or multi_select
@@ -146,9 +165,17 @@ def _parse_yaml_response(response: str, context: str) -> dict:
 
 
 def _generate_domain_primer(
-    client: OllamaClient, model: CapabilityModel, domain: Domain, capabilities: list[Capability]
+    client: OllamaClient,
+    model: CapabilityModel,
+    domain: Domain,
+    capabilities: list[Capability],
+    research_results: list[SearchResult] | None = None,
 ) -> DomainPrimer:
-    prompt = _primer_prompt(model, domain, capabilities)
+    research_context = ""
+    if research_results:
+        research_context = ResearchClient.format_snippets(research_results)
+
+    prompt = _primer_prompt(model, domain, capabilities, research_context)
     for attempt in range(2):
         response = client.generate(prompt)
         try:
@@ -168,9 +195,21 @@ def _generate_domain_primer(
 
 
 def _generate_capability_helper(
-    client: OllamaClient, model: CapabilityModel, domain: Domain, cap: Capability
+    client: OllamaClient,
+    model: CapabilityModel,
+    domain: Domain,
+    cap: Capability,
+    research_results: list[SearchResult] | None = None,
 ) -> CapabilityHelper:
-    prompt = _helper_prompt(model, domain, cap)
+    research_context = ""
+    citations: list[str] = []
+    research_notes: list[str] = []
+    if research_results:
+        research_context = ResearchClient.format_snippets(research_results)
+        citations = [r.url for r in research_results if r.url]
+        research_notes = [r.snippet for r in research_results if r.snippet]
+
+    prompt = _helper_prompt(model, domain, cap, research_context)
     for attempt in range(2):
         response = client.generate(prompt)
         try:
@@ -186,6 +225,8 @@ def _generate_capability_helper(
                     strong=coaching_data["strong"],
                 ),
                 roadmap_guidance=data["roadmap_guidance"],
+                research_notes=research_notes,
+                citations=citations,
             )
         except (ValueError, KeyError) as e:
             if attempt == 0:
@@ -195,9 +236,17 @@ def _generate_capability_helper(
 
 
 def _generate_questions(
-    client: OllamaClient, model: CapabilityModel, domain: Domain, cap: Capability
+    client: OllamaClient,
+    model: CapabilityModel,
+    domain: Domain,
+    cap: Capability,
+    research_results: list[SearchResult] | None = None,
 ) -> list[Question]:
-    prompt = _question_prompt(model, domain, cap)
+    research_context = ""
+    if research_results:
+        research_context = ResearchClient.format_snippets(research_results)
+
+    prompt = _question_prompt(model, domain, cap, research_context)
     for attempt in range(2):
         response = client.generate(prompt)
         try:
@@ -244,6 +293,20 @@ def _check_ollama(config: Config) -> OllamaClient:
     return client
 
 
+def _init_research(config: Config) -> ResearchClient | None:
+    if not config.research_enabled:
+        return None
+    try:
+        return ResearchClient(
+            provider=config.research_provider,
+            api_key=config.research_api_key,
+            max_sources=config.research_max_sources,
+        )
+    except ResearchError as e:
+        print(f"ERROR: Research setup failed: {e}")
+        sys.exit(1)
+
+
 def run_prepare() -> None:
     config = Config()
 
@@ -265,25 +328,67 @@ def run_prepare() -> None:
     client = _check_ollama(config)
     print(f"  Model available: {config.ollama_model}")
 
+    # Init research client (optional)
+    researcher = _init_research(config)
+    if researcher:
+        print(f"\nResearch enabled via {config.research_provider} (max {config.research_max_sources} sources per search)")
+    else:
+        print("\nResearch disabled — set MANTHAN_RESEARCH_ENABLED=true and MANTHAN_RESEARCH_API_KEY to enable")
+
     # Generate sidecar content
     domain_primers: dict[str, DomainPrimer] = {}
     capability_helpers: dict[str, CapabilityHelper] = {}
     questions: dict[str, list[Question]] = {}
 
     with client:
-        for domain in model.domains:
-            domain_caps = model.capabilities_for_domain(domain.id)
-            print(f"\n[Domain] {domain.name}")
+        research_ctx = researcher.__enter__() if researcher else None
+        try:
+            for domain in model.domains:
+                domain_caps = model.capabilities_for_domain(domain.id)
+                print(f"\n[Domain] {domain.name}")
 
-            print("  Generating domain primer...")
-            domain_primers[domain.id] = _generate_domain_primer(client, model, domain, domain_caps)
+                # Domain-level research
+                domain_results: list[SearchResult] = []
+                if research_ctx:
+                    print("  Fetching domain research...")
+                    try:
+                        domain_results = research_ctx.search_domain(domain)
+                        print(f"    Found {len(domain_results)} sources")
+                    except ResearchError as e:
+                        print(f"  [warn] Domain research failed: {e}")
 
-            for cap in domain_caps:
-                print(f"  [Capability] {cap.name}")
-                print(f"    Generating helper text...")
-                capability_helpers[cap.id] = _generate_capability_helper(client, model, domain, cap)
-                print(f"    Generating questions...")
-                questions[cap.id] = _generate_questions(client, model, domain, cap)
+                print("  Generating domain primer...")
+                domain_primers[domain.id] = _generate_domain_primer(
+                    client, model, domain, domain_caps,
+                    research_results=domain_results or None,
+                )
+
+                for cap in domain_caps:
+                    print(f"  [Capability] {cap.name}")
+
+                    # Capability-level research
+                    cap_results: list[SearchResult] = []
+                    if research_ctx:
+                        print(f"    Fetching capability research...")
+                        try:
+                            cap_results = research_ctx.search_capability(cap)
+                            print(f"      Found {len(cap_results)} sources")
+                        except ResearchError as e:
+                            print(f"    [warn] Capability research failed: {e}")
+
+                    print(f"    Generating helper text...")
+                    capability_helpers[cap.id] = _generate_capability_helper(
+                        client, model, domain, cap,
+                        research_results=cap_results or None,
+                    )
+                    print(f"    Generating questions...")
+                    questions[cap.id] = _generate_questions(
+                        client, model, domain, cap,
+                        research_results=cap_results or None,
+                    )
+        finally:
+            if researcher:
+                researcher.__exit__(None, None, None)
 
     # Assemble sidecar
     sidecar = CapabilityModelSidecar(
@@ -315,6 +420,9 @@ def run_prepare() -> None:
     print(f"  Capability helpers generated: {len(capability_helpers)}")
     total_questions = sum(len(qs) for qs in questions.values())
     print(f"  Questions generated: {total_questions}")
+    if researcher:
+        cited = sum(1 for h in capability_helpers.values() if h.citations)
+        print(f"  Capabilities with web citations: {cited}/{len(capability_helpers)}")
     print(f"\nReview and edit the sidecar at: {sidecar_path}")
     print("Re-run `uv run manthan --prepare` to regenerate if needed.")
     print("\nPrepare phase complete.")
