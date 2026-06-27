@@ -1,0 +1,34 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Config(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="MANTHAN_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    capability_model: str = "models/agentic_sdlc.yaml"
+    model_sidecar: str = "models/agentic_sdlc.sidecar.yaml"
+    output_dir: str = "outputs"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1"
+    research_enabled: bool = False
+    research_provider: str = "web"
+    research_max_sources: int = 5
+    research_require_citations: bool = True
+    final_research_enabled: bool = False
+
+    @property
+    def capability_model_path(self) -> Path:
+        return Path(self.capability_model)
+
+    @property
+    def model_sidecar_path(self) -> Path:
+        return Path(self.model_sidecar)
+
+    @property
+    def output_dir_path(self) -> Path:
+        return Path(self.output_dir)
