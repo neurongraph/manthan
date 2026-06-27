@@ -222,3 +222,99 @@ def _generate_questions(
                 print(f"  [retry] Question parse failed for {cap.id}: {e}")
             else:
                 raise
+
+
+def _save_sidecar(sidecar: CapabilityModelSidecar, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = sidecar.model_dump(mode="json")
+    with path.open("w", encoding="utf-8") as f:
+        yaml.dump(data, f, allow_unicode=True, sort_keys=False, default_flow_style=False)
+
+
+def _check_ollama(config: Config) -> OllamaClient:
+    client = OllamaClient(config.ollama_base_url, config.ollama_model)
+    if not client.check_health():
+        print(f"ERROR: Ollama is not reachable at {config.ollama_base_url}")
+        print("Start Ollama with: ollama serve")
+        sys.exit(1)
+    if not client.model_available():
+        print(f"ERROR: Model '{config.ollama_model}' is not available in Ollama.")
+        print(f"Pull it with: ollama pull {config.ollama_model}")
+        sys.exit(1)
+    return client
+
+
+def run_prepare() -> None:
+    config = Config()
+
+    print("Manthan — Prepare Phase")
+    print("=" * 40)
+
+    # Load and validate capability model
+    print(f"\nLoading capability model: {config.capability_model_path}")
+    try:
+        model = load_capability_model(config.capability_model_path)
+    except FileNotFoundError as e:
+        print(f"ERROR: {e}")
+        sys.exit(1)
+    print(f"  Model: {model.name} v{model.version}")
+    print(f"  Domains: {len(model.domains)}, Capabilities: {len(model.capabilities)}")
+
+    # Check Ollama
+    print(f"\nChecking Ollama at {config.ollama_base_url}...")
+    client = _check_ollama(config)
+    print(f"  Model available: {config.ollama_model}")
+
+    # Generate sidecar content
+    domain_primers: dict[str, DomainPrimer] = {}
+    capability_helpers: dict[str, CapabilityHelper] = {}
+    questions: dict[str, list[Question]] = {}
+
+    with client:
+        for domain in model.domains:
+            domain_caps = model.capabilities_for_domain(domain.id)
+            print(f"\n[Domain] {domain.name}")
+
+            print("  Generating domain primer...")
+            domain_primers[domain.id] = _generate_domain_primer(client, model, domain, domain_caps)
+
+            for cap in domain_caps:
+                print(f"  [Capability] {cap.name}")
+                print(f"    Generating helper text...")
+                capability_helpers[cap.id] = _generate_capability_helper(client, model, domain, cap)
+                print(f"    Generating questions...")
+                questions[cap.id] = _generate_questions(client, model, domain, cap)
+
+    # Assemble sidecar
+    sidecar = CapabilityModelSidecar(
+        model_id=model.model_id,
+        model_version=model.version,
+        generated_at=datetime.now(timezone.utc),
+        generator_model=config.ollama_model,
+        domain_primers=domain_primers,
+        capability_helpers=capability_helpers,
+        questions=questions,
+    )
+
+    # Validate coverage
+    all_cap_ids = model.all_capability_ids()
+    errors = validate_sidecar_compatibility(sidecar, model.model_id, model.version, all_cap_ids)
+    if errors:
+        print("\nERROR: Sidecar validation failed:")
+        for e in errors:
+            print(f"  - {e}")
+        sys.exit(1)
+
+    # Save
+    sidecar_path = config.model_sidecar_path
+    print(f"\nSaving sidecar to: {sidecar_path}")
+    _save_sidecar(sidecar, sidecar_path)
+
+    print("\nAuthor review summary:")
+    print(f"  Domain primers generated: {len(domain_primers)}")
+    print(f"  Capability helpers generated: {len(capability_helpers)}")
+    total_questions = sum(len(qs) for qs in questions.values())
+    print(f"  Questions generated: {total_questions}")
+    print(f"\nReview and edit the sidecar at: {sidecar_path}")
+    print("Re-run `uv run manthan --prepare` to regenerate if needed.")
+    print("\nPrepare phase complete.")
