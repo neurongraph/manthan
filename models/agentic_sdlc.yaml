@@ -1,0 +1,507 @@
+model_id: agentic_sdlc
+name: "Agentic SDLC Capability Matrix"
+version: "1.0"
+
+levels:
+  L1:
+    name: "AI Usage"
+    description: "Foundational ability to interact effectively with AI tools"
+    order: 1
+  L2:
+    name: "Agent Engineering"
+    description: "Ability to design, build, and configure specialized AI agents"
+    order: 2
+  L3:
+    name: "Workflow Automation"
+    description: "Ability to coordinate AI agents in automated software delivery workflows"
+    order: 3
+  L4:
+    name: "AI Systems Architecture"
+    description: "Ability to design enterprise-grade AI context, retrieval, memory, and runtime"
+    order: 4
+  L5:
+    name: "Agentic SDLC"
+    description: "Ability to lead AI-native engineering delivery at scale"
+    order: 5
+
+level_order:
+  - L1
+  - L2
+  - L3
+  - L4
+  - L5
+
+expectation_labels:
+  core:
+    threshold: 70
+    description: "Primary skill expected at this level"
+  emerging:
+    threshold: 45
+    description: "Supporting knowledge expected at this level"
+  not_expected:
+    threshold: 0
+    description: "Not required at this level"
+
+domains:
+  - id: ai_usage
+    name: "AI Usage"
+    description: "Interacting effectively with AI to accomplish engineering work"
+    primary_concern: "How do I interact effectively with AI?"
+    capabilities:
+      - prompt_engineering
+      - response_structuring
+      - context_assembly
+      - output_evaluation
+
+  - id: agent_engineering
+    name: "Agent Engineering"
+    description: "Authoring specialized AI workers that can reason and act autonomously"
+    primary_concern: "How do I build an AI worker?"
+    capabilities:
+      - agent_instructions
+      - tool_calling
+      - structured_generation
+      - agent_state_management
+
+  - id: workflow_automation
+    name: "Workflow Automation"
+    description: "Coordinating AI agents to deliver software outcomes through automated workflows"
+    primary_concern: "How do I coordinate AI workers to deliver a software outcome?"
+    capabilities:
+      - workflow_design
+      - workflow_contracts
+      - workflow_context_management
+      - human_in_the_loop_design
+      - exception_recovery_design
+
+  - id: ai_systems_architecture
+    name: "AI Systems Architecture"
+    description: "Building enterprise context, retrieval, memory, and agent runtime architecture"
+    primary_concern: "How do I design the system that supplies context, knowledge, memory, retrieval, and runtime support to AI agents?"
+    capabilities:
+      - context_architecture
+      - knowledge_architecture
+      - retrieval_design
+      - context_memory_management
+      - agent_harness_design
+
+  - id: agentic_sdlc
+    name: "Agentic SDLC"
+    description: "Collaborative AI-native engineering at scale"
+    primary_concern: "How do I work in an AI-native engineering delivery model?"
+    capabilities:
+      - specification_driven_engineering
+      - human_agent_collaboration_design
+      - agentic_process_design
+      - ai_native_delivery_model
+      - engineering_operating_model_transformation
+
+capabilities:
+  # ── Domain: AI Usage (L1) ────────────────────────────────────────────────
+
+  - id: prompt_engineering
+    name: "Prompt Engineering"
+    domain_id: ai_usage
+    description: "Designing instructions that guide AI behavior toward desired outcomes."
+    examples:
+      - "Role prompting"
+      - "Few-shot prompting"
+      - "Task decomposition in prompts"
+      - "Prompt refinement cycles"
+      - "Constraints and acceptance criteria in prompts"
+    hints:
+      - "Strong practitioners specify role, task, format, constraints, and evaluation criteria"
+      - "Evidence: prompt templates, structured prompts in version control"
+    level_expectations:
+      L1: core
+      L2: emerging
+
+  - id: response_structuring
+    name: "Response Structuring"
+    domain_id: ai_usage
+    description: "Guiding AI to produce outputs in formats that improve readability and usability."
+    examples:
+      - "Executive summaries"
+      - "Bullet-point responses"
+      - "Structured tables"
+      - "Meeting minutes templates"
+      - "Requirements documents"
+      - "Step-by-step instructions"
+    hints:
+      - "Strong practitioners routinely specify output format: JSON, Markdown, table, numbered steps"
+      - "Evidence: prompts that include output format instructions"
+    level_expectations:
+      L1: core
+      L2: emerging
+
+  - id: context_assembly
+    name: "Context Assembly"
+    domain_id: ai_usage
+    description: "Gathering and organizing information required for an AI interaction."
+    examples:
+      - "Providing business context in prompts"
+      - "Including reference documents"
+      - "Supplying examples and constraints"
+      - "Relevant background information"
+    hints:
+      - "Strong practitioners select what to include and exclude; weak practitioners paste everything"
+      - "Evidence: context files, prompt preambles with structured background"
+    level_expectations:
+      L1: core
+      L2: emerging
+
+  - id: output_evaluation
+    name: "Output Evaluation"
+    domain_id: ai_usage
+    description: "Assessing AI outputs for accuracy, completeness, consistency, and fitness for purpose."
+    examples:
+      - "Fact checking AI responses"
+      - "Hallucination detection"
+      - "Gap analysis against requirements"
+      - "Comparing multiple AI responses"
+      - "Reviewing outputs against acceptance criteria"
+    hints:
+      - "Strong practitioners have a systematic review checklist, not just intuitive reading"
+      - "Evidence: review checklists, documented evaluation criteria"
+    level_expectations:
+      L1: core
+      L2: emerging
+      L3: emerging
+
+  # ── Domain: Agent Engineering (L2) ───────────────────────────────────────
+
+  - id: agent_instructions
+    name: "Agent Instructions"
+    domain_id: agent_engineering
+    description: "Designing the instructions that govern how an agent thinks, plans, reasons, and executes tasks."
+    examples:
+      - "Defining agent objectives and success criteria"
+      - "Task decomposition instructions"
+      - "Reasoning patterns: ReAct, Plan-Execute, Reflect"
+      - "Escalation and stopping conditions"
+      - "Handling ambiguity"
+    hints:
+      - "Strong practitioners write system prompts covering objectives, reasoning style, tools, and stopping conditions"
+      - "Evidence: system prompt files, CLAUDE.md or equivalent agent instruction documents"
+    level_expectations:
+      L2: core
+      L3: emerging
+
+  - id: tool_calling
+    name: "Tool Calling"
+    domain_id: agent_engineering
+    description: "Enabling agents to discover, select, and invoke tools required to accomplish tasks."
+    examples:
+      - "Search and retrieval tools"
+      - "MCP servers"
+      - "Database tools"
+      - "File system access tools"
+      - "Code execution tools"
+    hints:
+      - "Strong practitioners define tool contracts, handle tool failures, and sequence tool calls"
+      - "Evidence: tool definitions (MCP, function specs), agents that use multiple tools"
+    level_expectations:
+      L2: core
+      L3: emerging
+
+  - id: structured_generation
+    name: "Structured Generation"
+    domain_id: agent_engineering
+    description: "Producing reliable machine-readable outputs that can be consumed by tools, workflows, and other agents."
+    examples:
+      - "JSON generation with schema constraints"
+      - "Schema-constrained outputs via Pydantic or JSON Schema"
+      - "Function-call payloads"
+      - "Agent handoff payloads"
+      - "Output validation and recovery from malformed responses"
+    hints:
+      - "Strong practitioners use schema validation and retry on malformed output"
+      - "Evidence: Pydantic models or JSON Schema for agent outputs, validation code"
+    level_expectations:
+      L2: core
+      L3: emerging
+
+  - id: agent_state_management
+    name: "Agent State Management"
+    domain_id: agent_engineering
+    description: "Managing information required during an agent's execution lifecycle."
+    examples:
+      - "Working memory management"
+      - "Task progress tracking"
+      - "Intermediate results storage"
+      - "Retry and recovery state"
+      - "Execution checkpoints for long-running tasks"
+    hints:
+      - "Strong practitioners design explicit state objects; weak ones rely solely on LLM context window"
+      - "Evidence: state models, checkpoint files, session continuity patterns"
+    level_expectations:
+      L2: core
+      L3: emerging
+
+  # ── Domain: Workflow Automation (L3) ─────────────────────────────────────
+
+  - id: workflow_design
+    name: "Workflow Design"
+    domain_id: workflow_automation
+    description: "Designing AI-enabled software delivery workflows by decomposing outcomes into executable steps."
+    examples:
+      - "Feature development workflow"
+      - "Bug-fix workflow"
+      - "Documentation generation workflow"
+      - "Code review workflow"
+      - "Release management workflow"
+    hints:
+      - "Strong practitioners draw explicit DAGs or sequence diagrams; weak ones have ad hoc agent chains"
+      - "Evidence: workflow diagrams, step definitions, orchestration scripts"
+    level_expectations:
+      L3: core
+      L4: emerging
+
+  - id: workflow_contracts
+    name: "Workflow Contracts"
+    domain_id: workflow_automation
+    description: "Defining the inputs, outputs, interfaces, and acceptance criteria between workflow steps."
+    examples:
+      - "requirements.md consumed by architecture agent"
+      - "architecture.md consumed by implementation agent"
+      - "review.md consumed by remediation agent"
+      - "Standard artifact templates for each handoff"
+    hints:
+      - "Strong practitioners define explicit contracts so any agent can consume the output of another"
+      - "Evidence: contract templates, interface definitions, handoff documents"
+    level_expectations:
+      L3: core
+      L4: emerging
+
+  - id: workflow_context_management
+    name: "Workflow Context Management"
+    domain_id: workflow_automation
+    description: "Managing the information and artifacts that flow through an AI-enabled workflow."
+    examples:
+      - "requirements.md"
+      - "architecture.md"
+      - "coding-standards.md"
+      - "design-decisions.md"
+      - "test-plan.md"
+      - "review-feedback.md"
+    hints:
+      - "Strong practitioners maintain versioned artifact files; weak ones re-explain context each prompt"
+      - "Evidence: structured artifact directories, CLAUDE.md or AGENTS.md context files"
+    level_expectations:
+      L3: core
+      L4: emerging
+
+  - id: human_in_the_loop_design
+    name: "Human-in-the-Loop Design"
+    domain_id: workflow_automation
+    description: "Designing review, approval, escalation, and intervention points within automated workflows."
+    examples:
+      - "Architecture approval gates"
+      - "Pull request review checkpoints"
+      - "Security approval workflows"
+      - "Release approvals"
+      - "Escalation paths for ambiguous requirements"
+    hints:
+      - "Strong practitioners design explicit human gates at well-defined points, not just 'review at the end'"
+      - "Evidence: workflow diagrams with approval nodes, escalation documentation"
+    level_expectations:
+      L3: core
+      L4: emerging
+      L5: emerging
+
+  - id: exception_recovery_design
+    name: "Exception & Recovery Design"
+    domain_id: workflow_automation
+    description: "Designing workflows that can recover from failures, incomplete information, and unexpected outcomes."
+    examples:
+      - "Agent unable to complete task — escalation path"
+      - "Missing requirements — clarification request"
+      - "Failed code review — retry with feedback"
+      - "Failed test execution — automated fix attempt"
+      - "Retry strategies and alternative execution paths"
+    hints:
+      - "Strong practitioners design for failure modes explicitly; weak ones handle failures ad hoc"
+      - "Evidence: retry logic, exception handlers, fallback paths in workflow definitions"
+    level_expectations:
+      L3: core
+      L4: emerging
+
+  # ── Domain: AI Systems Architecture (L4) ─────────────────────────────────
+
+  - id: context_architecture
+    name: "Context Architecture"
+    domain_id: ai_systems_architecture
+    description: "Designing how context is selected, assembled, prioritized, and delivered to AI systems."
+    examples:
+      - "Context layering strategies"
+      - "Context selection and composition patterns"
+      - "Context prioritization"
+      - "Context scope definition"
+      - "Context as structured grounding information"
+    hints:
+      - "Strong practitioners design explicit context layers: global, project, session, task"
+      - "Evidence: context architecture diagrams, CLAUDE.md hierarchy designs"
+    level_expectations:
+      L3: emerging
+      L4: core
+      L5: emerging
+
+  - id: knowledge_architecture
+    name: "Knowledge Architecture"
+    domain_id: ai_systems_architecture
+    description: "Organizing enterprise knowledge for effective AI consumption and reuse."
+    examples:
+      - "Knowledge domains and taxonomies"
+      - "Ontologies and business glossaries"
+      - "Metadata models"
+      - "Knowledge graphs"
+      - "Information hierarchy design"
+    hints:
+      - "Strong practitioners build structured knowledge bases; weak ones feed raw documents"
+      - "Evidence: knowledge graph designs, taxonomy documents, metadata schemas"
+    level_expectations:
+      L4: core
+      L5: emerging
+
+  - id: retrieval_design
+    name: "Retrieval Design"
+    domain_id: ai_systems_architecture
+    description: "Designing how relevant information is discovered and supplied to AI systems."
+    examples:
+      - "Keyword search"
+      - "Semantic and vector search"
+      - "Graph search"
+      - "Hybrid retrieval"
+      - "RAG and GraphRAG patterns"
+      - "Re-ranking and query expansion"
+    hints:
+      - "Strong practitioners choose retrieval strategy based on content type and query patterns"
+      - "Evidence: retrieval architecture diagrams, RAG implementation, hybrid search configs"
+    level_expectations:
+      L4: core
+      L5: emerging
+
+  - id: context_memory_management
+    name: "Context & Memory Management"
+    domain_id: ai_systems_architecture
+    description: "Designing how information is retained, compressed, recalled, and reused across interactions, workflows, and projects."
+    examples:
+      - "Conversation history management"
+      - "Workflow history and project memory"
+      - "Design decision records (ADRs)"
+      - "Session continuity"
+      - "Context window optimization and compression"
+      - "Retention policies"
+    hints:
+      - "Strong practitioners design multi-tier memory: session, project, organizational"
+      - "Evidence: memory architecture diagrams, retention policy documents, ADR templates"
+    level_expectations:
+      L4: core
+      L5: emerging
+
+  - id: agent_harness_design
+    name: "Agent Harness Design"
+    domain_id: ai_systems_architecture
+    description: "Designing and building the runtime infrastructure that hosts, executes, and manages AI agents, connecting LLM calls, tool dispatch, memory, and state management."
+    examples:
+      - "Agent loop design"
+      - "LLM API integration"
+      - "Tool dispatch infrastructure"
+      - "Prompt assembly pipelines"
+      - "Agent runtime frameworks: LangGraph, CrewAI, Claude Agent SDK"
+      - "Observability and tracing"
+      - "Token and cost management"
+    hints:
+      - "Strong practitioners build reusable harness components; weak ones build monolithic scripts"
+      - "Evidence: harness framework code, agent runtime designs, observability setup"
+    level_expectations:
+      L3: emerging
+      L4: core
+      L5: emerging
+
+  # ── Domain: Agentic SDLC (L5) ────────────────────────────────────────────
+
+  - id: specification_driven_engineering
+    name: "Specification-Driven Engineering"
+    domain_id: agentic_sdlc
+    description: "Designing software delivery processes where specifications become the primary artifact driving implementation."
+    examples:
+      - "Requirements specifications as agent inputs"
+      - "Architecture specifications"
+      - "Acceptance criteria as test agent drivers"
+      - "Test specifications"
+      - "Agent-consumable specification formats"
+    hints:
+      - "Strong practitioners write specs that agents consume directly, not just documentation"
+      - "Evidence: spec templates, agent-consumable formats, spec-driven workflows"
+    level_expectations:
+      L3: emerging
+      L5: core
+
+  - id: human_agent_collaboration_design
+    name: "Human-Agent Collaboration Design"
+    domain_id: agentic_sdlc
+    description: "Designing how humans and AI agents share responsibilities throughout the software delivery lifecycle."
+    examples:
+      - "Human review checkpoints"
+      - "Agent delegation models"
+      - "Approval workflows"
+      - "Escalation paths"
+      - "Pair-programming with agents"
+    hints:
+      - "Strong practitioners design explicit responsibility boundaries: what agents own vs what humans own"
+      - "Evidence: RACI models for human-agent work, delegation frameworks"
+    level_expectations:
+      L3: emerging
+      L4: emerging
+      L5: core
+
+  - id: agentic_process_design
+    name: "Agentic Process Design"
+    domain_id: agentic_sdlc
+    description: "Designing adaptive software delivery processes using multiple collaborating agents, feedback loops, and dynamic task delegation."
+    examples:
+      - "Multi-agent collaboration patterns"
+      - "Reflection and review loops"
+      - "Critique-and-improve cycles"
+      - "Dynamic task routing"
+      - "Agent swarms"
+      - "Adaptive execution paths"
+    hints:
+      - "Strong practitioners design feedback loops and multi-agent protocols, not just sequential pipelines"
+      - "Evidence: multi-agent architecture diagrams, reflection loop designs"
+    level_expectations:
+      L4: emerging
+      L5: core
+
+  - id: ai_native_delivery_model
+    name: "AI-Native Delivery Model"
+    domain_id: agentic_sdlc
+    description: "Redesigning software engineering processes and agent ecosystems to fully leverage AI capabilities."
+    examples:
+      - "Skill catalogs and shared agent libraries"
+      - "Agent specialization patterns"
+      - "Reusable agent capabilities"
+      - "AI-assisted delivery workflows"
+      - "Agent lifecycle management"
+    hints:
+      - "Strong practitioners build agent ecosystems, not one-off automations"
+      - "Evidence: agent library designs, skill catalogs, delivery model documentation"
+    level_expectations:
+      L5: core
+
+  - id: engineering_operating_model_transformation
+    name: "Engineering Operating Model Transformation"
+    domain_id: agentic_sdlc
+    description: "Redesigning organizational structures, governance, and delivery models for AI-native engineering."
+    examples:
+      - "Team topology changes for AI-native delivery"
+      - "AI governance frameworks"
+      - "New engineering roles: prompt engineers, agent architects"
+      - "Productivity measurement models"
+      - "AI adoption strategies"
+    hints:
+      - "Strong practitioners think at team and org level, not just individual tool use"
+      - "Evidence: org design proposals, governance frameworks, role definitions"
+    level_expectations:
+      L5: core
