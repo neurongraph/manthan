@@ -38,6 +38,9 @@ expectation_labels:
   emerging:
     threshold: 45
     description: "Supporting knowledge expected at this level"
+  strong:
+    threshold: 85
+    description: "Highly proficient; demonstrates mastery and could mentor others"
   not_expected:
     threshold: 0
     description: "Not required at this level"

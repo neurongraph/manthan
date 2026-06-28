@@ -10,8 +10,8 @@ class Config(BaseSettings):
         extra="ignore",
     )
 
-    capability_model: str = "models/agentic_sdlc.yaml"
-    model_sidecar: str = "models/agentic_sdlc.sidecar.yaml"
+    capability_model: str
+    model_sidecar: str = ""  # empty = auto-derived: same directory as model, with .sidecar.yaml suffix
     output_dir: str = "outputs"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1"
@@ -28,7 +28,10 @@ class Config(BaseSettings):
 
     @property
     def model_sidecar_path(self) -> Path:
-        return Path(self.model_sidecar)
+        if self.model_sidecar:
+            return Path(self.model_sidecar)
+        p = Path(self.capability_model)
+        return p.with_name(p.stem + ".sidecar.yaml")
 
     @property
     def output_dir_path(self) -> Path:

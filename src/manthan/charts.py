@@ -39,7 +39,7 @@ def generate_radar_chart(
 
     alias = session.user_context.alias if session.user_context else "unknown"
     level = session.level_description or session.overall_level or ""
-    ax.set_title(f"AI Engineering Maturity\n{alias}  |  {level}", size=11, pad=20)
+    ax.set_title(f"{model.name}\n{alias}  |  {level}", size=11, pad=20)
 
     path = output_dir / "radar_chart.png"
     fig.savefig(path, dpi=150, bbox_inches="tight")

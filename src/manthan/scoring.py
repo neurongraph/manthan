@@ -69,7 +69,8 @@ def compute_overall_level(
     threshold = core_threshold.threshold if core_threshold else 70
     emerging_threshold = model.expectation_labels.get("emerging")
     emerging_min = emerging_threshold.threshold if emerging_threshold else 45
-    strong_min = 85
+    strong_label = model.expectation_labels.get("strong")
+    strong_min = strong_label.threshold if strong_label else 85
 
     qualified_level: str | None = None
 
@@ -90,7 +91,9 @@ def compute_overall_level(
             break
 
     if qualified_level is None:
-        return "below_L1", "Below L1: developing foundational AI usage skills"
+        first_level_id = model.level_order[0]
+        first_level_name = model.levels[first_level_id].name
+        return f"below_{first_level_id}", f"Below {first_level_id}: developing foundational {first_level_name.lower()} skills"
 
     level_name = model.levels[qualified_level].name
     description = f"{qualified_level}: {level_name}"
@@ -166,7 +169,8 @@ def generate_roadmap(
     """
     core_threshold = model.expectation_labels.get("core")
     threshold = core_threshold.threshold if core_threshold else 70
-    strong_min = 85
+    strong_label = model.expectation_labels.get("strong")
+    strong_min = strong_label.threshold if strong_label else 85
 
     level_idx = model.level_order.index(qualified_level) if qualified_level in model.level_order else -1
     next_level = model.level_order[level_idx + 1] if level_idx + 1 < len(model.level_order) else None
