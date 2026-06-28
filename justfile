@@ -58,3 +58,11 @@ clean-sidecar:
 clean-outputs:
     rm -rf outputs/
     @echo "Outputs directory removed"
+
+# Adhoc web search via Tavily's keyless API (no API key needed)
+# Usage: just tavily-search "latest AI news" 3
+tavily-search query max_results="5":
+    curl -s -X POST https://api.tavily.com/search \
+        -H "Content-Type: application/json" \
+        -H "X-Tavily-Access-Mode: keyless" \
+        -d '{{ '{"query": "' + query + '", "max_results": ' + max_results + '}' }}' | python3 -m json.tool
