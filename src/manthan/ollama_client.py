@@ -1,5 +1,6 @@
 from __future__ import annotations
 import httpx
+from loguru import logger
 
 
 class OllamaError(Exception):
@@ -33,13 +34,16 @@ class OllamaClient:
             return False
 
     def generate(self, prompt: str) -> str:
+        logger.debug("OLLAMA PROMPT ↓\n{}\nOLLAMA PROMPT END ↑", prompt)
         try:
             response = self._client.post(
                 f"{self.base_url}/api/generate",
                 json={"model": self.model, "prompt": prompt, "stream": False},
             )
             response.raise_for_status()
-            return response.json()["response"]
+            raw = response.json()["response"]
+            logger.debug("OLLAMA RESPONSE ↓\n{}\nOLLAMA RESPONSE END ↑", raw)
+            return raw
         except httpx.HTTPStatusError as e:
             raise OllamaError(f"Ollama returned {e.response.status_code}") from e
         except httpx.ConnectError as e:

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+from loguru import logger
 
 from manthan.config import Config
 from manthan.model import CapabilityModel, Domain, Capability, load_capability_model
@@ -351,8 +352,27 @@ def _init_research(config: Config) -> ResearchClient | None:
         sys.exit(1)
 
 
+def _setup_prepare_logging() -> Path:
+    """Add a DEBUG file sink for this prepare run. Returns the log path."""
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log_path = Path("logs") / f"prepare-{timestamp}.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    logger.remove()  # drop default stderr sink
+    logger.add(
+        log_path,
+        level="DEBUG",
+        format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level:<8} | {message}",
+        encoding="utf-8",
+        enqueue=False,
+    )
+    return log_path
+
+
 def run_prepare(force: bool = False) -> None:
     config = Config()
+
+    log_path = _setup_prepare_logging()
+    logger.info("Prepare run started (force={})", force)
 
     print("Manthan — Prepare Phase")
     print("=" * 40)
@@ -482,4 +502,6 @@ def run_prepare(force: bool = False) -> None:
         print(f"  Capabilities with web citations: {cited}/{len(capability_helpers)}")
     print(f"\nReview and edit the sidecar at: {sidecar_path}")
     print("Re-run `uv run manthan --prepare` to regenerate if needed.")
+    logger.info("Prepare run complete")
+    print(f"\nVerbose log (prompts + responses): {log_path}")
     print("\nPrepare phase complete.")

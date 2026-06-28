@@ -1,7 +1,9 @@
 from __future__ import annotations
+import json
 from dataclasses import dataclass, field
 
 import httpx
+from loguru import logger
 
 from manthan.model import Capability, Domain
 
@@ -39,6 +41,7 @@ class ResearchClient:
         self._client = httpx.Client(timeout=timeout)
 
     def _tavily_search(self, query: str) -> list[SearchResult]:
+        logger.debug("TAVILY SEARCH QUERY: {}", query)
         try:
             response = self._client.post(
                 self.TAVILY_URL,
@@ -52,6 +55,7 @@ class ResearchClient:
             )
             response.raise_for_status()
             data = response.json()
+            logger.debug("TAVILY RESPONSE ↓\n{}\nTAVILY RESPONSE END ↑", json.dumps(data, indent=2))
             results = []
             for item in data.get("results", []):
                 results.append(SearchResult(
