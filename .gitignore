@@ -13,3 +13,5 @@ dist/
 .maam
 uv.lock
 src/graphify-out
+logs/
+models/*.sidecar_old.yaml
